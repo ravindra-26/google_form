@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+.pytest_cache/
+*.db
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Secrets & Local Env
+.env
+backend/.env
+frontend/.env
+backend/service-account.json
+*.json
+!frontend/package.json
+!frontend/package-lock.json
+
+# Uploaded Resumes
+backend/uploads/resumes/*.pdf
