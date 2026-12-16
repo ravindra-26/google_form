@@ -1,4 +1,9 @@
-from tests.helpers import valid_candidate_payload
+import io
+import json
+
+from openpyxl import load_workbook
+
+from tests.helpers import sample_employment_payload, valid_candidate_payload
 
 
 def test_admin_auth_required(client):
@@ -38,6 +43,7 @@ def test_admin_crud_filters_download_and_export(client, admin_headers, sample_pd
         total_experience="2 Years",
         interested_job_role="Regulatory Affairs",
         preferred_job_location="Hyderabad",
+        previous_employments=json.dumps([sample_employment_payload(company_name="Sun Pharma")]),
     )
 
     r1 = client.post(
@@ -53,6 +59,31 @@ def test_admin_crud_filters_download_and_export(client, admin_headers, sample_pd
     assert r1.status_code == 201
     assert r2.status_code == 201
     priya_id = r1.json()["candidate"]["id"]
+    rohan_id = r2.json()["candidate"]["id"]
+
+    # Verify Rohan's previous employment shows in admin detail
+    rohan_detail = client.get(f"/api/admin/candidates/{rohan_id}", headers=admin_headers)
+    assert rohan_detail.status_code == 200
+    assert len(rohan_detail.json()["previous_employments"]) == 1
+    assert rohan_detail.json()["previous_employments"][0]["company_name"] == "Sun Pharma"
+
+    # Update Rohan's previous employment records
+    rohan_upd = client.put(
+        f"/api/admin/candidates/{rohan_id}",
+        headers=admin_headers,
+        json={
+            "previous_employments": [
+                sample_employment_payload(company_name="Sun Pharma Updated"),
+                sample_employment_payload(
+                    company_name="Biocon Ltd",
+                    date_of_joining="2024-07-01",
+                    relieving_date="2025-12-31",
+                ),
+            ]
+        },
+    )
+    assert rohan_upd.status_code == 200
+    assert len(rohan_upd.json()["previous_employments"]) == 2
 
     # Stats
     stats = client.get("/api/admin/stats", headers=admin_headers).json()
@@ -105,6 +136,9 @@ def test_admin_crud_filters_download_and_export(client, admin_headers, sample_pd
     xlsx_resp = client.get("/api/admin/candidates/export?format=xlsx", headers=admin_headers)
     assert xlsx_resp.status_code == 200
     assert xlsx_resp.content[:2] == b"PK"  # XLSX zip signature
+    wb = load_workbook(io.BytesIO(xlsx_resp.content))
+    assert "Previous Employment" in wb.sheetnames
+    assert wb["Previous Employment"].max_row == 3  # header + 2 employment records for Rohan
 
     # Delete candidate
     del_resp = client.delete(f"/api/admin/candidates/{priya_id}", headers=admin_headers)

@@ -22,6 +22,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
+import BusinessCenterIcon from "@mui/icons-material/BusinessCenter";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import CloudUploadIcon from "@mui/icons-material/CloudUpload";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
@@ -31,6 +32,11 @@ import SchoolOutlinedIcon from "@mui/icons-material/SchoolOutlined";
 import SendIcon from "@mui/icons-material/Send";
 import WorkOutlineIcon from "@mui/icons-material/WorkOutline";
 import { registerCandidate } from "../api/client";
+import EmploymentSection, {
+  createEmptyEmployment,
+  serializeEmploymentsForApi,
+  validateEmploymentList,
+} from "./EmploymentSection";
 
 const MAX_RESUME_BYTES = 5 * 1024 * 1024;
 
@@ -155,6 +161,8 @@ function SectionHeading({ icon, title, subtitle }) {
 
 export default function CandidateForm() {
   const [form, setForm] = useState(INITIAL_FORM);
+  const [employments, setEmployments] = useState([]);
+  const [employmentErrors, setEmploymentErrors] = useState([]);
   const [sameAsMobile, setSameAsMobile] = useState(false);
   const [resumeFile, setResumeFile] = useState(null);
   const [errors, setErrors] = useState({});
@@ -174,8 +182,13 @@ export default function CandidateForm() {
         if (value === "Fresher") {
           next.total_experience = "0 Years";
           next.notice_period = "Immediate";
-        } else if (prev.total_experience === "0 Years") {
-          next.total_experience = "";
+          setEmployments([]);
+          setEmploymentErrors([]);
+        } else {
+          if (prev.total_experience === "0 Years") {
+            next.total_experience = "";
+          }
+          setEmployments((curr) => (curr.length > 0 ? curr : [createEmptyEmployment()]));
         }
       }
       return next;
@@ -183,6 +196,18 @@ export default function CandidateForm() {
     if (errors[field]) {
       setErrors((prev) => ({ ...prev, [field]: "" }));
     }
+  };
+
+  const handleClearEmploymentError = (index, field, overrideErrors = null) => {
+    setEmploymentErrors((prev) => {
+      const copy = [...prev];
+      if (field === "__validate__" && overrideErrors) {
+        copy[index] = overrideErrors;
+      } else if (copy[index]?.[field]) {
+        copy[index] = { ...copy[index], [field]: "" };
+      }
+      return copy;
+    });
   };
 
   const handleSameAsMobile = (event) => {
@@ -317,8 +342,21 @@ export default function CandidateForm() {
       newErrors.resume = "Please upload your resume in PDF format (max 5 MB).";
     }
 
+    let empHasErrors = false;
+    if (form.experience_level === "Experienced") {
+      const listToCheck = employments.length > 0 ? employments : [createEmptyEmployment()];
+      if (employments.length === 0) {
+        setEmployments(listToCheck);
+      }
+      const empValidation = validateEmploymentList(listToCheck);
+      empHasErrors = empValidation.hasErrors;
+      setEmploymentErrors(empValidation.itemErrors);
+    } else {
+      setEmploymentErrors([]);
+    }
+
     setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+    return Object.keys(newErrors).length === 0 && !empHasErrors;
   };
 
   const handleSubmit = async (event) => {
@@ -352,6 +390,12 @@ export default function CandidateForm() {
     payload.append("preferred_job_location", form.preferred_job_location.trim());
     payload.append("expected_salary", form.expected_salary.trim());
     payload.append("notice_period", form.notice_period.trim());
+    if (form.experience_level === "Experienced") {
+      payload.append(
+        "previous_employments",
+        JSON.stringify(serializeEmploymentsForApi(employments))
+      );
+    }
     payload.append("resume", resumeFile);
 
     setSubmitting(true);
@@ -359,6 +403,8 @@ export default function CandidateForm() {
       const response = await registerCandidate(payload);
       setSubmissionResult(response);
       setForm(INITIAL_FORM);
+      setEmployments([]);
+      setEmploymentErrors([]);
       setSameAsMobile(false);
       setResumeFile(null);
       setErrors({});
@@ -789,6 +835,22 @@ export default function CandidateForm() {
           </FormControl>
         </Grid>
       </Grid>
+
+      {form.experience_level === "Experienced" && (
+        <>
+          <SectionHeading
+            icon={<BusinessCenterIcon color="secondary" />}
+            title="Previous Employment Details"
+            subtitle="Add your previous company history, CTC, HR contact, and document availability"
+          />
+          <EmploymentSection
+            employments={employments}
+            onChange={setEmployments}
+            errors={employmentErrors}
+            onClearItemError={handleClearEmploymentError}
+          />
+        </>
+      )}
 
       {/* 4. Resume Upload */}
       <SectionHeading

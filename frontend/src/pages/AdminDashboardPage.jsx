@@ -33,18 +33,22 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import AccountCircleIcon from "@mui/icons-material/AccountCircle";
 import ClearAllIcon from "@mui/icons-material/ClearAll";
 import CloudDoneIcon from "@mui/icons-material/CloudDone";
 import DeleteIcon from "@mui/icons-material/Delete";
 import DownloadIcon from "@mui/icons-material/Download";
 import EditIcon from "@mui/icons-material/Edit";
 import FileDownloadIcon from "@mui/icons-material/FileDownload";
+import LockResetIcon from "@mui/icons-material/LockReset";
+import ManageAccountsIcon from "@mui/icons-material/ManageAccounts";
 import PeopleIcon from "@mui/icons-material/People";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import SchoolIcon from "@mui/icons-material/School";
 import SearchIcon from "@mui/icons-material/Search";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import WorkHistoryIcon from "@mui/icons-material/WorkHistory";
+import { Link as RouterLink } from "react-router-dom";
 import {
   deleteCandidate,
   downloadCandidateResume,
@@ -244,7 +248,35 @@ export default function AdminDashboardPage() {
           </Typography>
         </div>
 
-        <Stack direction="row" spacing={1.5} flexWrap="wrap" gap={1}>
+        <Stack direction="row" spacing={1.25} flexWrap="wrap" gap={1}>
+          <Button
+            component={RouterLink}
+            to="/admin/profile"
+            variant="outlined"
+            size="small"
+            startIcon={<AccountCircleIcon />}
+          >
+            Admin Profile
+          </Button>
+          <Button
+            component={RouterLink}
+            to="/admin/change-password"
+            variant="outlined"
+            size="small"
+            color="secondary"
+            startIcon={<LockResetIcon />}
+          >
+            Change Password
+          </Button>
+          <Button
+            component={RouterLink}
+            to="/admin/users"
+            variant="outlined"
+            size="small"
+            startIcon={<ManageAccountsIcon />}
+          >
+            Manage Admins
+          </Button>
           <Button
             variant="outlined"
             startIcon={<RefreshIcon />}
@@ -511,6 +543,13 @@ export default function AdminDashboardPage() {
                         variant="outlined"
                         label={`${row.experience_level} (${row.total_experience})`}
                       />
+                      {row.previous_employments?.length > 0 && (
+                        <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
+                          {row.previous_employments.length}{" "}
+                          {row.previous_employments.length === 1 ? "company" : "companies"} (
+                          {row.previous_employments[0].company_name})
+                        </Typography>
+                      )}
                     </TableCell>
                     <TableCell>
                       <Typography variant="body2" fontWeight={600}>

@@ -43,8 +43,29 @@ export function AuthProvider({ children }) {
     setAdmin(null);
   };
 
+  const updateAdminState = (updatedAdmin) => {
+    setAdmin(updatedAdmin);
+  };
+
+  const updateToken = (newToken) => {
+    if (newToken) {
+      localStorage.setItem(TOKEN_KEY, newToken);
+    }
+  };
+
   return (
-    <AuthContext.Provider value={{ admin, loading, isAuthenticated: Boolean(admin), login, logout }}>
+    <AuthContext.Provider
+      value={{
+        admin,
+        loading,
+        isAuthenticated: Boolean(admin),
+        login,
+        logout,
+        refreshAdmin: loadSession,
+        updateAdminState,
+        updateToken,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

@@ -10,9 +10,10 @@ from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
-from app.api.routes import admin, auth, candidates
+from app.api.routes import admin, admin_accounts, auth, candidates
 from app.core.config import get_settings
 from app.core.database import Base, SessionLocal, engine, get_db
+from app.core.migrations import run_schema_migrations
 from app.core.security import hash_password
 from app.models.admin import AdminUser
 
@@ -32,7 +33,9 @@ def seed_default_admin() -> None:
                 email=settings.ADMIN_EMAIL.lower(),
                 hashed_password=hash_password(settings.ADMIN_PASSWORD),
                 full_name=settings.ADMIN_FULL_NAME,
+                role="admin",
                 is_active=True,
+                token_version=1,
             )
             db.add(admin_user)
             db.commit()
@@ -45,6 +48,7 @@ async def lifespan(_: FastAPI):
     settings = get_settings()
     settings.upload_path.mkdir(parents=True, exist_ok=True)
     Base.metadata.create_all(bind=engine)
+    run_schema_migrations(engine)
     seed_default_admin()
     yield
 
@@ -66,9 +70,12 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
-    app.include_router(auth.router)
+    app.include_router(auth.router, prefix="/api/auth")
+    app.include_router(auth.router, prefix="/auth", include_in_schema=False)
     app.include_router(candidates.router)
     app.include_router(admin.router)
+    app.include_router(admin_accounts.router, prefix="/api/admin")
+    app.include_router(admin_accounts.router, prefix="/admin", include_in_schema=False)
 
     @app.exception_handler(SQLAlchemyError)
     async def sqlalchemy_exception_handler(_: Request, exc: SQLAlchemyError):

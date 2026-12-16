@@ -6,12 +6,13 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import FileResponse
 from sqlalchemy import func, or_
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.api.deps import get_current_admin
 from app.core.database import get_db
 from app.models.admin import AdminUser
 from app.models.candidate import Candidate
+from app.models.employment import EmploymentDetail
 from app.schemas.candidate import (
     CandidateListResponse,
     CandidateOut,
@@ -130,7 +131,10 @@ def list_candidates(
     db: Session = Depends(get_db),
 ) -> CandidateListResponse:
     """List registered candidates with search, multi-filter, and pagination."""
-    base_query = db.query(Candidate).options(joinedload(Candidate.resume))
+    base_query = db.query(Candidate).options(
+        joinedload(Candidate.resume),
+        selectinload(Candidate.previous_employments),
+    )
     filtered_query = _apply_candidate_filters(
         base_query,
         search=search,
@@ -169,7 +173,10 @@ def export_candidates(
     db: Session = Depends(get_db),
 ) -> Response:
     """Export filtered or all candidate records to CSV or Excel (.xlsx)."""
-    base_query = db.query(Candidate).options(joinedload(Candidate.resume))
+    base_query = db.query(Candidate).options(
+        joinedload(Candidate.resume),
+        selectinload(Candidate.previous_employments),
+    )
     filtered_query = _apply_candidate_filters(
         base_query,
         search=search,
@@ -205,7 +212,10 @@ def get_candidate(candidate_id: UUID, db: Session = Depends(get_db)) -> Candidat
     """Fetch complete details for a single candidate."""
     candidate = (
         db.query(Candidate)
-        .options(joinedload(Candidate.resume))
+        .options(
+            joinedload(Candidate.resume),
+            selectinload(Candidate.previous_employments),
+        )
         .filter(Candidate.id == candidate_id)
         .first()
     )
@@ -223,10 +233,13 @@ def update_candidate(
     payload: CandidateUpdate,
     db: Session = Depends(get_db),
 ) -> CandidateOut:
-    """Update a candidate's details."""
+    """Update a candidate's details and optional previous employment records."""
     candidate = (
         db.query(Candidate)
-        .options(joinedload(Candidate.resume))
+        .options(
+            joinedload(Candidate.resume),
+            selectinload(Candidate.previous_employments),
+        )
         .filter(Candidate.id == candidate_id)
         .first()
     )
@@ -268,11 +281,44 @@ def update_candidate(
                 detail="Another candidate already uses this email address.",
             )
 
+    new_employments = update_data.pop("previous_employments", None)
+
     for key, value in update_data.items():
         if key == "email" and value is not None:
             setattr(candidate, key, str(value))
         else:
             setattr(candidate, key, value)
+
+    if candidate.experience_level == "Fresher":
+        candidate.previous_employments.clear()
+    elif new_employments is not None:
+        if len(new_employments) == 0:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Experienced candidates must have at least one previous employment record.",
+            )
+        candidate.previous_employments.clear()
+        db.flush()
+        for emp_data in payload.previous_employments or []:
+            candidate.previous_employments.append(
+                EmploymentDetail(
+                    company_name=emp_data.company_name,
+                    company_location=emp_data.company_location,
+                    designation=emp_data.designation,
+                    date_of_joining=emp_data.date_of_joining,
+                    relieving_date=emp_data.relieving_date,
+                    total_years_experience=emp_data.total_years_experience,
+                    last_drawn_ctc=emp_data.last_drawn_ctc,
+                    expected_ctc=emp_data.expected_ctc,
+                    notice_period=emp_data.notice_period,
+                    reason_for_leaving=emp_data.reason_for_leaving,
+                    hr_name=emp_data.hr_name,
+                    hr_contact_number=emp_data.hr_contact_number,
+                    relieving_letter_available=emp_data.relieving_letter_available,
+                    experience_letter_available=emp_data.experience_letter_available,
+                    last_3_months_payslips_available=emp_data.last_3_months_payslips_available,
+                )
+            )
 
     db.commit()
     db.refresh(candidate)
@@ -284,7 +330,10 @@ def delete_candidate(candidate_id: UUID, db: Session = Depends(get_db)) -> Respo
     """Delete a candidate record and remove their stored resume file."""
     candidate = (
         db.query(Candidate)
-        .options(joinedload(Candidate.resume))
+        .options(
+            joinedload(Candidate.resume),
+            selectinload(Candidate.previous_employments),
+        )
         .filter(Candidate.id == candidate_id)
         .first()
     )
@@ -309,7 +358,10 @@ def download_candidate_resume(candidate_id: UUID, db: Session = Depends(get_db))
     """Download the stored PDF resume for a candidate."""
     candidate = (
         db.query(Candidate)
-        .options(joinedload(Candidate.resume))
+        .options(
+            joinedload(Candidate.resume),
+            selectinload(Candidate.previous_employments),
+        )
         .filter(Candidate.id == candidate_id)
         .first()
     )
@@ -338,7 +390,10 @@ def retry_sheets_sync(candidate_id: UUID, db: Session = Depends(get_db)) -> Cand
     """Manually trigger Google Sheets synchronization for a candidate."""
     candidate = (
         db.query(Candidate)
-        .options(joinedload(Candidate.resume))
+        .options(
+            joinedload(Candidate.resume),
+            selectinload(Candidate.previous_employments),
+        )
         .filter(Candidate.id == candidate_id)
         .first()
     )

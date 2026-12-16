@@ -20,6 +20,8 @@ os.environ["ADMIN_USERNAME"] = "admin"
 os.environ["ADMIN_EMAIL"] = "admin@pharmatalent.com"
 os.environ["ADMIN_PASSWORD"] = "TestAdmin@123"
 os.environ["GOOGLE_SHEETS_ENABLED"] = "false"
+os.environ["ENVIRONMENT"] = "development"
+os.environ["SMTP_ENABLED"] = "false"
 
 from app.core.config import get_settings  # noqa: E402
 
@@ -67,6 +69,15 @@ def setup_database():
     finally:
         db.close()
     yield
+
+
+@pytest.fixture()
+def db_session():
+    db = TestingSessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
 
 
 @pytest.fixture()

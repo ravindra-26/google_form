@@ -1,9 +1,13 @@
+import json
+from typing import Optional
+
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.models.candidate import Candidate
+from app.models.employment import EmploymentDetail
 from app.models.resume import ResumeRecord
 from app.schemas.candidate import CandidateCreate, CandidateOut, CandidateRegistrationResponse
 from app.services.google_sheets import google_sheets_service
@@ -36,10 +40,24 @@ async def register_candidate(
     preferred_job_location: str = Form(...),
     expected_salary: str = Form(...),
     notice_period: str = Form(...),
+    previous_employments: Optional[str] = Form(None),
     resume: UploadFile = File(...),
     db: Session = Depends(get_db),
 ) -> CandidateRegistrationResponse:
     """Register a candidate, store their PDF resume, persist to PostgreSQL, and sync to Google Sheets."""
+    parsed_employments = []
+    if previous_employments and previous_employments.strip():
+        try:
+            decoded = json.loads(previous_employments)
+            if not isinstance(decoded, list):
+                raise ValueError("previous_employments must be a JSON array.")
+            parsed_employments = decoded
+        except ValueError:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Invalid format for previous employment details.",
+            )
+
     try:
         candidate_data = CandidateCreate(
             full_name=full_name,
@@ -60,6 +78,7 @@ async def register_candidate(
             preferred_job_location=preferred_job_location,
             expected_salary=expected_salary,
             notice_period=notice_period,
+            previous_employments=parsed_employments,
         )
     except ValidationError as exc:
         errors = [
@@ -122,6 +141,28 @@ async def register_candidate(
     try:
         db.add(candidate)
         db.flush()
+
+        for emp in candidate_data.previous_employments:
+            db.add(
+                EmploymentDetail(
+                    candidate_id=candidate.id,
+                    company_name=emp.company_name,
+                    company_location=emp.company_location,
+                    designation=emp.designation,
+                    date_of_joining=emp.date_of_joining,
+                    relieving_date=emp.relieving_date,
+                    total_years_experience=emp.total_years_experience,
+                    last_drawn_ctc=emp.last_drawn_ctc,
+                    expected_ctc=emp.expected_ctc,
+                    notice_period=emp.notice_period,
+                    reason_for_leaving=emp.reason_for_leaving,
+                    hr_name=emp.hr_name,
+                    hr_contact_number=emp.hr_contact_number,
+                    relieving_letter_available=emp.relieving_letter_available,
+                    experience_letter_available=emp.experience_letter_available,
+                    last_3_months_payslips_available=emp.last_3_months_payslips_available,
+                )
+            )
 
         resume_record = ResumeRecord(
             candidate_id=candidate.id,

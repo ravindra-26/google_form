@@ -12,11 +12,13 @@ import {
   Grid2 as Grid,
   InputLabel,
   MenuItem,
+  Paper,
   Select,
   Stack,
   TextField,
   Typography,
 } from "@mui/material";
+import BusinessCenterIcon from "@mui/icons-material/BusinessCenter";
 import DownloadIcon from "@mui/icons-material/Download";
 import EditIcon from "@mui/icons-material/Edit";
 import SaveIcon from "@mui/icons-material/Save";
@@ -27,6 +29,12 @@ import {
   updateCandidate,
 } from "../api/client";
 import { NOTICE_PERIOD_OPTIONS } from "./CandidateForm";
+import EmploymentSection, {
+  createEmptyEmployment,
+  mapApiEmploymentsToForm,
+  serializeEmploymentsForApi,
+  validateEmploymentList,
+} from "./EmploymentSection";
 
 function InfoItem({ label, value }) {
   return (
@@ -50,6 +58,8 @@ export default function CandidateDetailDialog({
 }) {
   const [editMode, setEditMode] = useState(initialEditMode);
   const [form, setForm] = useState({});
+  const [employments, setEmployments] = useState([]);
+  const [employmentErrors, setEmploymentErrors] = useState([]);
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState("");
@@ -76,6 +86,13 @@ export default function CandidateDetailDialog({
         expected_salary: candidate.expected_salary,
         notice_period: candidate.notice_period,
       });
+      const mapped = mapApiEmploymentsToForm(candidate.previous_employments || []);
+      setEmployments(
+        candidate.experience_level === "Experienced" && mapped.length === 0
+          ? [createEmptyEmployment()]
+          : mapped
+      );
+      setEmploymentErrors([]);
       setEditMode(initialEditMode);
       setError("");
     }
@@ -84,18 +101,53 @@ export default function CandidateDetailDialog({
   if (!candidate) return null;
 
   const handleChange = (field) => (event) => {
-    setForm((prev) => ({ ...prev, [field]: event.target.value }));
+    const value = event.target.value;
+    setForm((prev) => ({ ...prev, [field]: value }));
+    if (field === "experience_level") {
+      if (value === "Fresher") {
+        setEmployments([]);
+        setEmploymentErrors([]);
+      } else {
+        setEmployments((curr) => (curr.length > 0 ? curr : [createEmptyEmployment()]));
+      }
+    }
+  };
+
+  const handleClearEmploymentError = (index, field, overrideErrors = null) => {
+    setEmploymentErrors((prev) => {
+      const copy = [...prev];
+      if (field === "__validate__" && overrideErrors) {
+        copy[index] = overrideErrors;
+      } else if (copy[index]?.[field]) {
+        copy[index] = { ...copy[index], [field]: "" };
+      }
+      return copy;
+    });
   };
 
   const handleSave = async () => {
-    setSaving(true);
     setError("");
+    if (form.experience_level === "Experienced") {
+      const { hasErrors, itemErrors } = validateEmploymentList(employments);
+      setEmploymentErrors(itemErrors);
+      if (hasErrors) {
+        setError("Please fix the highlighted previous employment fields before saving.");
+        return;
+      }
+    }
+
+    setSaving(true);
     try {
-      const updated = await updateCandidate(candidate.id, {
+      const payload = {
         ...form,
         passed_out_year: Number(form.passed_out_year),
         percentage: Number(form.percentage),
-      });
+        previous_employments:
+          form.experience_level === "Experienced"
+            ? serializeEmploymentsForApi(employments)
+            : [],
+      };
+      const updated = await updateCandidate(candidate.id, payload);
       onUpdated(updated);
       setEditMode(false);
     } catch (err) {
@@ -164,101 +216,118 @@ export default function CandidateDetailDialog({
         )}
 
         {editMode ? (
-          <Grid container spacing={2} sx={{ pt: 0.5 }}>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField label="Full Name" value={form.full_name || ""} onChange={handleChange("full_name")} />
+          <Stack spacing={3} sx={{ pt: 0.5 }}>
+            <Grid container spacing={2}>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField label="Full Name" value={form.full_name || ""} onChange={handleChange("full_name")} />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField label="Email" value={form.email || ""} onChange={handleChange("email")} />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField label="Mobile Number" value={form.mobile_number || ""} onChange={handleChange("mobile_number")} />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField label="WhatsApp Number" value={form.whatsapp_number || ""} onChange={handleChange("whatsapp_number")} />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField label="Current Location" value={form.current_location || ""} onChange={handleChange("current_location")} />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField
+                  label="Date of Birth"
+                  type="date"
+                  InputLabelProps={{ shrink: true }}
+                  value={form.date_of_birth || ""}
+                  onChange={handleChange("date_of_birth")}
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField label="Qualification" value={form.qualification || ""} onChange={handleChange("qualification")} />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField label="Specialization" value={form.specialization || ""} onChange={handleChange("specialization")} />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField label="College Name" value={form.college_name || ""} onChange={handleChange("college_name")} />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField label="University Name" value={form.university_name || ""} onChange={handleChange("university_name")} />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField
+                  label="Passed Out Year"
+                  type="number"
+                  value={form.passed_out_year || ""}
+                  onChange={handleChange("passed_out_year")}
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField
+                  label="Percentage (%)"
+                  type="number"
+                  value={form.percentage || ""}
+                  onChange={handleChange("percentage")}
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <FormControl fullWidth>
+                  <InputLabel>Experience Level</InputLabel>
+                  <Select
+                    label="Experience Level"
+                    value={form.experience_level || "Fresher"}
+                    onChange={handleChange("experience_level")}
+                  >
+                    <MenuItem value="Fresher">Fresher</MenuItem>
+                    <MenuItem value="Experienced">Experienced</MenuItem>
+                  </Select>
+                </FormControl>
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField label="Total Experience" value={form.total_experience || ""} onChange={handleChange("total_experience")} />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField label="Interested Job Role" value={form.interested_job_role || ""} onChange={handleChange("interested_job_role")} />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField label="Preferred Job Location" value={form.preferred_job_location || ""} onChange={handleChange("preferred_job_location")} />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField label="Expected Salary" value={form.expected_salary || ""} onChange={handleChange("expected_salary")} />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <FormControl fullWidth>
+                  <InputLabel>Notice Period</InputLabel>
+                  <Select
+                    label="Notice Period"
+                    value={form.notice_period || "Immediate"}
+                    onChange={handleChange("notice_period")}
+                  >
+                    {NOTICE_PERIOD_OPTIONS.map((opt) => (
+                      <MenuItem key={opt} value={opt}>
+                        {opt}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+              </Grid>
             </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField label="Email" value={form.email || ""} onChange={handleChange("email")} />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField label="Mobile Number" value={form.mobile_number || ""} onChange={handleChange("mobile_number")} />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField label="WhatsApp Number" value={form.whatsapp_number || ""} onChange={handleChange("whatsapp_number")} />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField label="Current Location" value={form.current_location || ""} onChange={handleChange("current_location")} />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField
-                label="Date of Birth"
-                type="date"
-                InputLabelProps={{ shrink: true }}
-                value={form.date_of_birth || ""}
-                onChange={handleChange("date_of_birth")}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField label="Qualification" value={form.qualification || ""} onChange={handleChange("qualification")} />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField label="Specialization" value={form.specialization || ""} onChange={handleChange("specialization")} />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField label="College Name" value={form.college_name || ""} onChange={handleChange("college_name")} />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField label="University Name" value={form.university_name || ""} onChange={handleChange("university_name")} />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField
-                label="Passed Out Year"
-                type="number"
-                value={form.passed_out_year || ""}
-                onChange={handleChange("passed_out_year")}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField
-                label="Percentage (%)"
-                type="number"
-                value={form.percentage || ""}
-                onChange={handleChange("percentage")}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <FormControl fullWidth>
-                <InputLabel>Experience Level</InputLabel>
-                <Select
-                  label="Experience Level"
-                  value={form.experience_level || "Fresher"}
-                  onChange={handleChange("experience_level")}
-                >
-                  <MenuItem value="Fresher">Fresher</MenuItem>
-                  <MenuItem value="Experienced">Experienced</MenuItem>
-                </Select>
-              </FormControl>
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField label="Total Experience" value={form.total_experience || ""} onChange={handleChange("total_experience")} />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField label="Interested Job Role" value={form.interested_job_role || ""} onChange={handleChange("interested_job_role")} />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField label="Preferred Job Location" value={form.preferred_job_location || ""} onChange={handleChange("preferred_job_location")} />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField label="Expected Salary" value={form.expected_salary || ""} onChange={handleChange("expected_salary")} />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <FormControl fullWidth>
-                <InputLabel>Notice Period</InputLabel>
-                <Select
-                  label="Notice Period"
-                  value={form.notice_period || "Immediate"}
-                  onChange={handleChange("notice_period")}
-                >
-                  {NOTICE_PERIOD_OPTIONS.map((opt) => (
-                    <MenuItem key={opt} value={opt}>
-                      {opt}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-            </Grid>
-          </Grid>
+
+            {form.experience_level === "Experienced" && (
+              <div>
+                <Divider sx={{ mb: 2 }} />
+                <Typography variant="subtitle2" color="secondary" gutterBottom fontWeight={700}>
+                  Previous Employment Details
+                </Typography>
+                <EmploymentSection
+                  employments={employments}
+                  onChange={setEmployments}
+                  errors={employmentErrors}
+                  onClearItemError={handleClearEmploymentError}
+                />
+              </div>
+            )}
+          </Stack>
         ) : (
           <Stack spacing={2.5}>
             <div>
@@ -313,6 +382,81 @@ export default function CandidateDetailDialog({
                 <InfoItem label="Google Sheets Status" value={candidate.sheets_sync_status} />
               </Grid>
             </div>
+
+            {candidate.experience_level === "Experienced" && (
+              <>
+                <Divider />
+                <div>
+                  <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1.5 }}>
+                    <BusinessCenterIcon color="secondary" fontSize="small" />
+                    <Typography variant="subtitle2" color="secondary" fontWeight={700}>
+                      Previous Employment Details ({candidate.previous_employments?.length || 0})
+                    </Typography>
+                  </Stack>
+
+                  {!candidate.previous_employments || candidate.previous_employments.length === 0 ? (
+                    <Typography variant="body2" color="text.secondary">
+                      No previous employment records recorded.
+                    </Typography>
+                  ) : (
+                    <Stack spacing={2}>
+                      {candidate.previous_employments.map((emp, idx) => (
+                        <Paper
+                          key={emp.id || idx}
+                          variant="outlined"
+                          sx={{ p: 2, borderRadius: 2, bgcolor: "#F8FAFC", borderColor: "#CBD5E1" }}
+                        >
+                          <Typography variant="subtitle2" fontWeight={700} color="primary.dark" sx={{ mb: 1 }}>
+                            Company #{idx + 1}: {emp.company_name}
+                          </Typography>
+                          <Grid container spacing={1.5}>
+                            <InfoItem label="Company Location" value={emp.company_location} />
+                            <InfoItem label="Previous Designation" value={emp.designation} />
+                            <InfoItem label="Date of Joining" value={emp.date_of_joining} />
+                            <InfoItem label="Relieving / Last Working Date" value={emp.relieving_date} />
+                            <InfoItem label="Total Years of Experience" value={emp.total_years_experience} />
+                            <InfoItem label="Notice Period" value={emp.notice_period} />
+                            <InfoItem label="Last Drawn CTC" value={emp.last_drawn_ctc} />
+                            <InfoItem label="Expected CTC" value={emp.expected_ctc} />
+                            <InfoItem label="Previous HR Name" value={emp.hr_name} />
+                            <InfoItem label="HR Contact Number" value={emp.hr_contact_number} />
+                            <Grid size={{ xs: 12 }}>
+                              <Typography variant="caption" color="text.secondary" display="block">
+                                Reason for Leaving
+                              </Typography>
+                              <Typography variant="body2" fontWeight={600}>
+                                {emp.reason_for_leaving}
+                              </Typography>
+                            </Grid>
+                            <Grid size={{ xs: 12 }}>
+                              <Stack direction="row" spacing={1} flexWrap="wrap" gap={1}>
+                                <Chip
+                                  size="small"
+                                  color={emp.relieving_letter_available ? "success" : "default"}
+                                  label={`Relieving Letter: ${emp.relieving_letter_available ? "Yes" : "No"}`}
+                                />
+                                <Chip
+                                  size="small"
+                                  color={emp.experience_letter_available ? "success" : "default"}
+                                  label={`Experience Letter: ${emp.experience_letter_available ? "Yes" : "No"}`}
+                                />
+                                <Chip
+                                  size="small"
+                                  color={emp.last_3_months_payslips_available ? "success" : "default"}
+                                  label={`Last 3 Months Payslips: ${
+                                    emp.last_3_months_payslips_available ? "Yes" : "No"
+                                  }`}
+                                />
+                              </Stack>
+                            </Grid>
+                          </Grid>
+                        </Paper>
+                      ))}
+                    </Stack>
+                  )}
+                </div>
+              </>
+            )}
           </Stack>
         )}
       </DialogContent>

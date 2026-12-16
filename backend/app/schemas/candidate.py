@@ -1,7 +1,7 @@
 import re
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
@@ -24,6 +24,108 @@ def normalize_phone(value: str, field_label: str) -> str:
     if len(cleaned) == 10 and not PHONE_PATTERN.match(cleaned):
         raise ValueError(f"{field_label} must start with digits 6, 7, 8, or 9.")
     return cleaned
+
+
+def parse_yes_no_bool(value: Any) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        norm = value.strip().lower()
+        if norm in {"yes", "true", "1", "y"}:
+            return True
+        if norm in {"no", "false", "0", "n"}:
+            return False
+    raise ValueError("Value must be Yes or No.")
+
+
+class EmploymentDetailInput(BaseModel):
+    company_name: str = Field(..., min_length=2, max_length=200)
+    company_location: str = Field(..., min_length=2, max_length=150)
+    designation: str = Field(..., min_length=2, max_length=150)
+    date_of_joining: date
+    relieving_date: date
+    total_years_experience: str = Field(..., min_length=1, max_length=50)
+    last_drawn_ctc: str = Field(..., min_length=1, max_length=100)
+    expected_ctc: str = Field(..., min_length=1, max_length=100)
+    notice_period: str = Field(..., min_length=1, max_length=50)
+    reason_for_leaving: str = Field(..., min_length=2, max_length=500)
+    hr_name: str = Field(..., min_length=2, max_length=150)
+    hr_contact_number: str = Field(..., min_length=10, max_length=15)
+    relieving_letter_available: bool
+    experience_letter_available: bool
+    last_3_months_payslips_available: bool
+
+    @field_validator(
+        "company_name",
+        "company_location",
+        "designation",
+        "total_years_experience",
+        "last_drawn_ctc",
+        "expected_ctc",
+        "notice_period",
+        "reason_for_leaving",
+        "hr_name",
+        mode="before",
+    )
+    @classmethod
+    def strip_required_text(cls, value: str) -> str:
+        if isinstance(value, str):
+            trimmed = value.strip()
+            if not trimmed:
+                raise ValueError("This employment field cannot be empty.")
+            return trimmed
+        return value
+
+    @field_validator("hr_contact_number")
+    @classmethod
+    def validate_hr_contact(cls, value: str) -> str:
+        return normalize_phone(value, "HR contact number")
+
+    @field_validator(
+        "relieving_letter_available",
+        "experience_letter_available",
+        "last_3_months_payslips_available",
+        mode="before",
+    )
+    @classmethod
+    def validate_yes_no(cls, value: Any) -> bool:
+        return parse_yes_no_bool(value)
+
+    @model_validator(mode="after")
+    def validate_employment_dates(self) -> "EmploymentDetailInput":
+        today = date.today()
+        if self.date_of_joining > today:
+            raise ValueError(
+                f"Date of joining for {self.company_name} cannot be in the future."
+            )
+        if self.relieving_date < self.date_of_joining:
+            raise ValueError(
+                f"Relieving date for {self.company_name} must be on or after the date of joining."
+            )
+        return self
+
+
+class EmploymentDetailOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    candidate_id: UUID
+    company_name: str
+    company_location: str
+    designation: str
+    date_of_joining: date
+    relieving_date: date
+    total_years_experience: str
+    last_drawn_ctc: str
+    expected_ctc: str
+    notice_period: str
+    reason_for_leaving: str
+    hr_name: str
+    hr_contact_number: str
+    relieving_letter_available: bool
+    experience_letter_available: bool
+    last_3_months_payslips_available: bool
+    created_at: datetime
 
 
 class CandidateBase(BaseModel):
@@ -103,7 +205,17 @@ class CandidateBase(BaseModel):
 
 
 class CandidateCreate(CandidateBase):
-    pass
+    previous_employments: List[EmploymentDetailInput] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_previous_employments(self) -> "CandidateCreate":
+        if self.experience_level == "Fresher":
+            self.previous_employments = []
+        elif len(self.previous_employments) == 0:
+            raise ValueError(
+                "Please add at least one previous employment record for experienced candidates."
+            )
+        return self
 
 
 class CandidateUpdate(BaseModel):
@@ -127,6 +239,7 @@ class CandidateUpdate(BaseModel):
     preferred_job_location: Optional[str] = Field(None, min_length=2, max_length=150)
     expected_salary: Optional[str] = Field(None, min_length=1, max_length=100)
     notice_period: Optional[str] = Field(None, min_length=1, max_length=50)
+    previous_employments: Optional[List[EmploymentDetailInput]] = None
 
     @field_validator("email", mode="before")
     @classmethod
@@ -181,6 +294,7 @@ class CandidateOut(BaseModel):
     created_at: datetime
     updated_at: datetime
     resume: Optional[ResumeOut] = None
+    previous_employments: List[EmploymentDetailOut] = Field(default_factory=list)
 
 
 class CandidateRegistrationResponse(BaseModel):

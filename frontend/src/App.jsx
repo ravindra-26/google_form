@@ -6,7 +6,12 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import { AuthProvider } from "./context/AuthContext";
 import AdminDashboardPage from "./pages/AdminDashboardPage";
 import AdminLoginPage from "./pages/AdminLoginPage";
+import AdminManagementPage from "./pages/AdminManagementPage";
+import AdminProfilePage from "./pages/AdminProfilePage";
+import ChangePasswordPage from "./pages/ChangePasswordPage";
+import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import RegisterPage from "./pages/RegisterPage";
+import ResetPasswordPage from "./pages/ResetPasswordPage";
 import theme from "./theme";
 
 export default function App() {
@@ -21,11 +26,37 @@ export default function App() {
               <Routes>
                 <Route path="/" element={<RegisterPage />} />
                 <Route path="/admin/login" element={<AdminLoginPage />} />
+                <Route path="/admin/forgot-password" element={<ForgotPasswordPage />} />
+                <Route path="/admin/reset-password" element={<ResetPasswordPage />} />
                 <Route
                   path="/admin/dashboard"
                   element={
                     <ProtectedRoute>
                       <AdminDashboardPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/profile"
+                  element={
+                    <ProtectedRoute>
+                      <AdminProfilePage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/change-password"
+                  element={
+                    <ProtectedRoute>
+                      <ChangePasswordPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/users"
+                  element={
+                    <ProtectedRoute>
+                      <AdminManagementPage />
                     </ProtectedRoute>
                   }
                 />

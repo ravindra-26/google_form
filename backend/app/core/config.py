@@ -31,6 +31,16 @@ class Settings(BaseSettings):
     MAX_RESUME_SIZE_BYTES: int = 5 * 1024 * 1024  # 5 MB
 
     CORS_ORIGINS: str = "http://localhost:5173,http://localhost:3000"
+    FRONTEND_URL: str = "http://localhost:5173"
+
+    PASSWORD_RESET_EXPIRE_MINUTES: int = 30
+    SMTP_ENABLED: bool = False
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM_EMAIL: str = "no-reply@pharmalaunchcareers.com"
+    SMTP_USE_TLS: bool = True
 
     GOOGLE_SHEETS_ENABLED: bool = False
     GOOGLE_SPREADSHEET_ID: str = ""

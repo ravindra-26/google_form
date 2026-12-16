@@ -1,6 +1,8 @@
+import json
+from datetime import date, timedelta
 from unittest.mock import MagicMock, patch
 
-from tests.helpers import valid_candidate_payload
+from tests.helpers import sample_employment_payload, valid_candidate_payload
 
 
 def test_health_endpoint(client):
@@ -140,3 +142,105 @@ def test_google_sheets_duplicate_prevention():
         assert synced is True
         assert "duplicate prevented" in msg.lower()
         mock_ws.append_row.assert_not_called()
+
+
+def test_register_experienced_multiple_companies_success(
+    client, sample_pdf_bytes, mock_sheets_success
+):
+    companies = [
+        sample_employment_payload(company_name="Cipla Ltd", relieving_date="2024-05-15"),
+        sample_employment_payload(
+            company_name="Dr. Reddy's Laboratories",
+            company_location="Bengaluru",
+            designation="Senior QA Officer",
+            date_of_joining="2024-06-01",
+            relieving_date="2026-03-31",
+            total_years_experience="1.8 Years",
+            last_drawn_ctc="6.0 LPA",
+            expected_ctc="7.5 LPA",
+            hr_name="Vikram Mehta",
+            hr_contact_number="9845012345",
+            relieving_letter_available=False,
+        ),
+    ]
+    payload = valid_candidate_payload(
+        mobile_number="9876543299",
+        email="exp.candidate@example.com",
+        experience_level="Experienced",
+        total_experience="4.3 Years",
+        previous_employments=json.dumps(companies),
+    )
+    resp = client.post(
+        "/api/candidates/register",
+        data=payload,
+        files={"resume": ("exp_resume.pdf", sample_pdf_bytes, "application/pdf")},
+    )
+    assert resp.status_code == 201, resp.text
+    candidate = resp.json()["candidate"]
+    assert candidate["experience_level"] == "Experienced"
+    assert len(candidate["previous_employments"]) == 2
+    assert candidate["previous_employments"][0]["company_name"] == "Dr. Reddy's Laboratories"
+    assert candidate["previous_employments"][0]["relieving_letter_available"] is False
+
+
+def test_register_experienced_validation_rules(client, sample_pdf_bytes):
+    # Missing employment record for Experienced candidate
+    missing_emp = valid_candidate_payload(
+        mobile_number="9876543288",
+        email="missing.emp@example.com",
+        experience_level="Experienced",
+        total_experience="2 Years",
+    )
+    r_missing = client.post(
+        "/api/candidates/register",
+        data=missing_emp,
+        files={"resume": ("r.pdf", sample_pdf_bytes, "application/pdf")},
+    )
+    assert r_missing.status_code == 422
+
+    # Relieving date before date of joining rejected
+    bad_dates = valid_candidate_payload(
+        mobile_number="9876543277",
+        email="bad.dates@example.com",
+        experience_level="Experienced",
+        total_experience="2 Years",
+        previous_employments=json.dumps(
+            [
+                sample_employment_payload(
+                    date_of_joining="2024-06-01",
+                    relieving_date="2023-05-01",
+                )
+            ]
+        ),
+    )
+    r_dates = client.post(
+        "/api/candidates/register",
+        data=bad_dates,
+        files={"resume": ("r.pdf", sample_pdf_bytes, "application/pdf")},
+    )
+    assert r_dates.status_code == 422
+    assert "relieving date" in r_dates.json()["detail"].lower()
+
+    # Future joining date rejected
+    tomorrow = (date.today() + timedelta(days=1)).isoformat()
+    future_doj = valid_candidate_payload(
+        mobile_number="9876543266",
+        email="future.doj@example.com",
+        experience_level="Experienced",
+        total_experience="2 Years",
+        previous_employments=json.dumps(
+            [
+                sample_employment_payload(
+                    date_of_joining=tomorrow,
+                    relieving_date=tomorrow,
+                )
+            ]
+        ),
+    )
+    r_future = client.post(
+        "/api/candidates/register",
+        data=future_doj,
+        files={"resume": ("r.pdf", sample_pdf_bytes, "application/pdf")},
+    )
+    assert r_future.status_code == 422
+

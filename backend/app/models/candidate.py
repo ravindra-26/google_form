@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime, timezone
 from decimal import Decimal
-from typing import Optional
+from typing import List, Optional
 
 from sqlalchemy import Boolean, Date, DateTime, Integer, Numeric, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -62,4 +62,10 @@ class Candidate(Base):
         back_populates="candidate",
         uselist=False,
         cascade="all, delete-orphan",
+    )
+    previous_employments: Mapped[List["EmploymentDetail"]] = relationship(
+        "EmploymentDetail",
+        back_populates="candidate",
+        cascade="all, delete-orphan",
+        order_by="EmploymentDetail.date_of_joining.desc()",
     )

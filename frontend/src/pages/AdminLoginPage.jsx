@@ -7,6 +7,7 @@ import {
   Container,
   IconButton,
   InputAdornment,
+  Link,
   Paper,
   Stack,
   TextField,
@@ -14,7 +15,7 @@ import {
 } from "@mui/material";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate, Link as RouterLink, useNavigate } from "react-router-dom";
 import brandLogo from "../assets/pharmalaunch-logo.jpg";
 import { useAuth } from "../context/AuthContext";
 
@@ -113,6 +114,18 @@ export default function AdminLoginPage() {
                 ),
               }}
             />
+
+            <Box sx={{ display: "flex", justifyContent: "flex-end", mt: -1 }}>
+              <Link
+                component={RouterLink}
+                to="/admin/forgot-password"
+                variant="body2"
+                underline="hover"
+                sx={{ fontWeight: 600, color: "primary.main" }}
+              >
+                Forgot Password?
+              </Link>
+            </Box>
 
             <Button
               type="submit"

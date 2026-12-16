@@ -45,6 +45,51 @@ export const fetchCurrentAdmin = async () => {
   return response.data;
 };
 
+export const forgotAdminPassword = async (payload) => {
+  const response = await apiClient.post("/api/auth/forgot-password", payload);
+  return response.data;
+};
+
+export const resetAdminPassword = async (payload) => {
+  const response = await apiClient.post("/api/auth/reset-password", payload);
+  return response.data;
+};
+
+export const fetchAdminProfile = async () => {
+  const response = await apiClient.get("/api/admin/profile");
+  return response.data;
+};
+
+export const updateAdminProfile = async (payload) => {
+  const response = await apiClient.put("/api/admin/profile", payload);
+  return response.data;
+};
+
+export const changeAdminPassword = async (payload) => {
+  const response = await apiClient.post("/api/admin/change-password", payload);
+  return response.data;
+};
+
+export const fetchAdminUsers = async () => {
+  const response = await apiClient.get("/api/admin/users");
+  return response.data;
+};
+
+export const createAdminUser = async (payload) => {
+  const response = await apiClient.post("/api/admin/create", payload);
+  return response.data;
+};
+
+export const updateAdminUser = async (id, payload) => {
+  const response = await apiClient.put(`/api/admin/users/${id}`, payload);
+  return response.data;
+};
+
+export const deleteAdminUser = async (id) => {
+  const response = await apiClient.delete(`/api/admin/users/${id}`);
+  return response.data;
+};
+
 export const fetchDashboardStats = async () => {
   const response = await apiClient.get("/api/admin/stats");
   return response.data;
