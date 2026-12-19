@@ -19,7 +19,7 @@ def test_argon2_hashing_and_legacy_bcrypt_upgrade(client, db_session):
         email="legacy@pharmatalent.com",
         hashed_password=legacy_hash,
         full_name="Legacy Admin",
-        role="admin",
+        role="MANAGER_ADMIN",
         is_active=True,
     )
     db_session.add(legacy_admin)

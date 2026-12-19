@@ -1,5 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { fetchCurrentAdmin, loginAdmin } from "../api/client";
+import {
+  fetchCurrentAdmin,
+  loginAdmin,
+  logoutAdminSession,
+  verifyMfaCode,
+} from "../api/client";
 
 const TOKEN_KEY = "pharmatalent_admin_token";
 
@@ -33,14 +38,33 @@ export function AuthProvider({ children }) {
 
   const login = async (username, password) => {
     const data = await loginAdmin({ username, password });
-    localStorage.setItem(TOKEN_KEY, data.access_token);
-    setAdmin(data.admin);
-    return data.admin;
+    if (!data.mfa_required && data.access_token) {
+      localStorage.setItem(TOKEN_KEY, data.access_token);
+      setAdmin(data.admin);
+    }
+    return data;
   };
 
-  const logout = () => {
-    localStorage.removeItem(TOKEN_KEY);
-    setAdmin(null);
+  const verifyMfa = async (challenge_token, otp_code) => {
+    const data = await verifyMfaCode({ challenge_token, otp_code });
+    if (data.access_token) {
+      localStorage.setItem(TOKEN_KEY, data.access_token);
+      setAdmin(data.admin);
+    }
+    return data;
+  };
+
+  const logout = async () => {
+    try {
+      if (localStorage.getItem(TOKEN_KEY)) {
+        await logoutAdminSession();
+      }
+    } catch {
+      // Best-effort server logout
+    } finally {
+      localStorage.removeItem(TOKEN_KEY);
+      setAdmin(null);
+    }
   };
 
   const updateAdminState = (updatedAdmin) => {
@@ -53,13 +77,21 @@ export function AuthProvider({ children }) {
     }
   };
 
+  const role = admin?.role || null;
+  const isOwner = role === "OWNER";
+  const isManagerOrOwner = role === "OWNER" || role === "MANAGER_ADMIN";
+
   return (
     <AuthContext.Provider
       value={{
         admin,
+        role,
+        isOwner,
+        isManagerOrOwner,
         loading,
         isAuthenticated: Boolean(admin),
         login,
+        verifyMfa,
         logout,
         refreshAdmin: loadSession,
         updateAdminState,

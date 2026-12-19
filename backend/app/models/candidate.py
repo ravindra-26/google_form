@@ -44,6 +44,12 @@ class Candidate(Base):
     sheets_synced: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     sheets_sync_status: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
 
+    # Recruitment Application Status & Notes
+    application_status: Mapped[str] = mapped_column(
+        String(50), nullable=False, default="New", index=True
+    )
+    recruiter_notes: Mapped[Optional[str]] = mapped_column(String(1000), nullable=True)
+
     # Audit Timestamps
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

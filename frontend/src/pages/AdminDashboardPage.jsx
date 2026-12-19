@@ -107,7 +107,7 @@ const INITIAL_FILTERS = {
 };
 
 export default function AdminDashboardPage() {
-  const { admin } = useAuth();
+  const { admin, isOwner, isManagerOrOwner } = useAuth();
 
   const [stats, setStats] = useState({
     total_candidates: 0,
@@ -244,7 +244,7 @@ export default function AdminDashboardPage() {
             Admin Recruitment Dashboard
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Welcome back, {admin?.full_name || admin?.username}. Manage registered pharmaceutical candidates, resumes, and exports.
+            Welcome back, <strong>{admin?.full_name || admin?.username}</strong> ({admin?.role}). Manage registered pharmaceutical candidates and recruitment workflows.
           </Typography>
         </div>
 
@@ -268,15 +268,17 @@ export default function AdminDashboardPage() {
           >
             Change Password
           </Button>
-          <Button
-            component={RouterLink}
-            to="/admin/users"
-            variant="outlined"
-            size="small"
-            startIcon={<ManageAccountsIcon />}
-          >
-            Manage Admins
-          </Button>
+          {isOwner && (
+            <Button
+              component={RouterLink}
+              to="/admin/users"
+              variant="outlined"
+              size="small"
+              startIcon={<ManageAccountsIcon />}
+            >
+              Owner Dashboard
+            </Button>
+          )}
           <Button
             variant="outlined"
             startIcon={<RefreshIcon />}
@@ -285,24 +287,28 @@ export default function AdminDashboardPage() {
           >
             Refresh
           </Button>
-          <Button
-            variant="outlined"
-            color="secondary"
-            startIcon={<FileDownloadIcon />}
-            disabled={exporting || total === 0}
-            onClick={() => handleExport("csv")}
-          >
-            Export CSV
-          </Button>
-          <Button
-            variant="contained"
-            startIcon={<FileDownloadIcon />}
-            disabled={exporting || total === 0}
-            onClick={() => handleExport("xlsx")}
-            sx={{ background: "linear-gradient(90deg, #1D4ED8 0%, #6D28D9 100%)" }}
-          >
-            Export Excel (.xlsx)
-          </Button>
+          {isManagerOrOwner && (
+            <>
+              <Button
+                variant="outlined"
+                color="secondary"
+                startIcon={<FileDownloadIcon />}
+                disabled={exporting || total === 0}
+                onClick={() => handleExport("csv")}
+              >
+                Export CSV
+              </Button>
+              <Button
+                variant="contained"
+                startIcon={<FileDownloadIcon />}
+                disabled={exporting || total === 0}
+                onClick={() => handleExport("xlsx")}
+                sx={{ background: "linear-gradient(90deg, #1D4ED8 0%, #6D28D9 100%)" }}
+              >
+                Export Excel (.xlsx)
+              </Button>
+            </>
+          )}
         </Stack>
       </Stack>
 
@@ -484,7 +490,7 @@ export default function AdminDashboardPage() {
                 <TableCell sx={{ fontWeight: 700 }}>Qualification</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>Experience</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>Role & Location</TableCell>
-                <TableCell sx={{ fontWeight: 700 }}>Sheets</TableCell>
+                <TableCell sx={{ fontWeight: 700 }}>Status &amp; Sync</TableCell>
                 <TableCell align="right" sx={{ fontWeight: 700 }}>
                   Actions
                 </TableCell>
@@ -560,11 +566,28 @@ export default function AdminDashboardPage() {
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <Chip
-                        size="small"
-                        color={row.sheets_synced ? "success" : "default"}
-                        label={row.sheets_synced ? "Synced" : "Pending"}
-                      />
+                      <Stack direction="column" spacing={0.5} alignItems="flex-start">
+                        <Chip
+                          size="small"
+                          color={
+                            row.application_status === "Selected"
+                              ? "success"
+                              : row.application_status === "Rejected"
+                              ? "error"
+                              : row.application_status === "Shortlisted" ||
+                                row.application_status === "Interview Scheduled"
+                              ? "secondary"
+                              : "primary"
+                          }
+                          variant="outlined"
+                          label={row.application_status || "New"}
+                        />
+                        <Chip
+                          size="small"
+                          color={row.sheets_synced ? "success" : "default"}
+                          label={row.sheets_synced ? "Sheets Synced" : "Sheets Pending"}
+                        />
+                      </Stack>
                     </TableCell>
                     <TableCell align="right">
                       <Stack direction="row" spacing={0.5} justifyContent="flex-end">
@@ -580,7 +603,7 @@ export default function AdminDashboardPage() {
                             </IconButton>
                           </span>
                         </Tooltip>
-                        <Tooltip title="View Details">
+                        <Tooltip title="View Details & Update Status">
                           <IconButton
                             size="small"
                             color="info"
@@ -592,27 +615,31 @@ export default function AdminDashboardPage() {
                             <VisibilityIcon fontSize="small" />
                           </IconButton>
                         </Tooltip>
-                        <Tooltip title="Edit Candidate">
-                          <IconButton
-                            size="small"
-                            color="secondary"
-                            onClick={() => {
-                              setDialogEditMode(true);
-                              setSelectedCandidate(row);
-                            }}
-                          >
-                            <EditIcon fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
-                        <Tooltip title="Delete Record">
-                          <IconButton
-                            size="small"
-                            color="error"
-                            onClick={() => setDeleteTarget(row)}
-                          >
-                            <DeleteIcon fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
+                        {isManagerOrOwner && (
+                          <>
+                            <Tooltip title="Edit Candidate">
+                              <IconButton
+                                size="small"
+                                color="secondary"
+                                onClick={() => {
+                                  setDialogEditMode(true);
+                                  setSelectedCandidate(row);
+                                }}
+                              >
+                                <EditIcon fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                            <Tooltip title="Delete Record">
+                              <IconButton
+                                size="small"
+                                color="error"
+                                onClick={() => setDeleteTarget(row)}
+                              >
+                                <DeleteIcon fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                          </>
+                        )}
                       </Stack>
                     </TableCell>
                   </TableRow>

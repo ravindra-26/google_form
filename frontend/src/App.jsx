@@ -22,7 +22,7 @@ export default function App() {
         <BrowserRouter>
           <Box sx={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
             <Header />
-            <Box component="main" sx={{ flex: 1 }}>
+            <Box component="main" sx={{ flex: 1, display: "flex", flexDirection: "column" }}>
               <Routes>
                 <Route path="/" element={<RegisterPage />} />
                 <Route path="/admin/login" element={<AdminLoginPage />} />
@@ -55,7 +55,15 @@ export default function App() {
                 <Route
                   path="/admin/users"
                   element={
-                    <ProtectedRoute>
+                    <ProtectedRoute allowedRoles={["OWNER"]}>
+                      <AdminManagementPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/owner/dashboard"
+                  element={
+                    <ProtectedRoute allowedRoles={["OWNER"]}>
                       <AdminManagementPage />
                     </ProtectedRoute>
                   }

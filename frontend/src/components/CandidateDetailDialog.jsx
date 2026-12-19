@@ -27,8 +27,20 @@ import {
   downloadCandidateResume,
   retryCandidateSheetsSync,
   updateCandidate,
+  updateCandidateStatus,
 } from "../api/client";
+import { useAuth } from "../context/AuthContext";
 import { NOTICE_PERIOD_OPTIONS } from "./CandidateForm";
+
+const APPLICATION_STATUS_OPTIONS = [
+  "New",
+  "Screening",
+  "Shortlisted",
+  "Interview Scheduled",
+  "Selected",
+  "Rejected",
+  "On Hold",
+];
 import EmploymentSection, {
   createEmptyEmployment,
   mapApiEmploymentsToForm,
@@ -56,10 +68,14 @@ export default function CandidateDetailDialog({
   onClose,
   onUpdated,
 }) {
+  const { isManagerOrOwner } = useAuth();
   const [editMode, setEditMode] = useState(initialEditMode);
   const [form, setForm] = useState({});
   const [employments, setEmployments] = useState([]);
   const [employmentErrors, setEmploymentErrors] = useState([]);
+  const [statusValue, setStatusValue] = useState("New");
+  const [notesValue, setNotesValue] = useState("");
+  const [savingStatus, setSavingStatus] = useState(false);
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState("");
@@ -93,12 +109,30 @@ export default function CandidateDetailDialog({
           : mapped
       );
       setEmploymentErrors([]);
-      setEditMode(initialEditMode);
+      setStatusValue(candidate.application_status || "New");
+      setNotesValue(candidate.recruiter_notes || "");
+      setEditMode(isManagerOrOwner ? initialEditMode : false);
       setError("");
     }
-  }, [candidate, initialEditMode]);
+  }, [candidate, initialEditMode, isManagerOrOwner]);
 
   if (!candidate) return null;
+
+  const handleSaveStatus = async () => {
+    setSavingStatus(true);
+    setError("");
+    try {
+      const updated = await updateCandidateStatus(candidate.id, {
+        application_status: statusValue,
+        recruiter_notes: notesValue,
+      });
+      onUpdated(updated);
+    } catch (err) {
+      setError(err.response?.data?.detail || "Failed to update application status.");
+    } finally {
+      setSavingStatus(false);
+    }
+  };
 
   const handleChange = (field) => (event) => {
     const value = event.target.value;
@@ -360,6 +394,50 @@ export default function CandidateDetailDialog({
             <Divider />
             <div>
               <Typography variant="subtitle2" color="primary" gutterBottom>
+                Recruitment Application Status
+              </Typography>
+              <Grid container spacing={2} alignItems="center">
+                <Grid size={{ xs: 12, sm: 4 }}>
+                  <FormControl fullWidth size="small">
+                    <InputLabel>Application Status</InputLabel>
+                    <Select
+                      label="Application Status"
+                      value={statusValue}
+                      onChange={(e) => setStatusValue(e.target.value)}
+                    >
+                      {APPLICATION_STATUS_OPTIONS.map((opt) => (
+                        <MenuItem key={opt} value={opt}>
+                          {opt}
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                </Grid>
+                <Grid size={{ xs: 12, sm: 5 }}>
+                  <TextField
+                    size="small"
+                    label="Recruiter Notes"
+                    placeholder="Screening feedback or interview notes..."
+                    value={notesValue}
+                    onChange={(e) => setNotesValue(e.target.value)}
+                  />
+                </Grid>
+                <Grid size={{ xs: 12, sm: 3 }}>
+                  <Button
+                    fullWidth
+                    variant="contained"
+                    color="secondary"
+                    disabled={savingStatus}
+                    onClick={handleSaveStatus}
+                  >
+                    {savingStatus ? "Updating..." : "Save Status"}
+                  </Button>
+                </Grid>
+              </Grid>
+            </div>
+            <Divider />
+            <div>
+              <Typography variant="subtitle2" color="primary" gutterBottom>
                 Job & Sync Information
               </Typography>
               <Grid container spacing={1.5}>
@@ -468,7 +546,7 @@ export default function CandidateDetailDialog({
               Download Resume
             </Button>
           )}
-          {!candidate.sheets_synced && !editMode && (
+          {!candidate.sheets_synced && !editMode && isManagerOrOwner && (
             <Button
               variant="outlined"
               color="secondary"
@@ -497,9 +575,11 @@ export default function CandidateDetailDialog({
           ) : (
             <>
               <Button onClick={onClose}>Close</Button>
-              <Button variant="contained" startIcon={<EditIcon />} onClick={() => setEditMode(true)}>
-                Edit Details
-              </Button>
+              {isManagerOrOwner && (
+                <Button variant="contained" startIcon={<EditIcon />} onClick={() => setEditMode(true)}>
+                  Edit Details
+                </Button>
+              )}
             </>
           )}
         </Stack>

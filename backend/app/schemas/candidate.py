@@ -218,6 +218,27 @@ class CandidateCreate(CandidateBase):
         return self
 
 
+APPLICATION_STATUS_VALUES = Literal[
+    "New",
+    "Screening",
+    "Shortlisted",
+    "Interview Scheduled",
+    "Selected",
+    "Rejected",
+    "On Hold",
+]
+
+
+class CandidateStatusUpdate(BaseModel):
+    application_status: APPLICATION_STATUS_VALUES
+    recruiter_notes: Optional[str] = Field(None, max_length=1000)
+
+    @field_validator("recruiter_notes", mode="before")
+    @classmethod
+    def strip_notes(cls, value: Optional[str]) -> Optional[str]:
+        return value.strip() if isinstance(value, str) else value
+
+
 class CandidateUpdate(BaseModel):
     full_name: Optional[str] = Field(None, min_length=2, max_length=150)
     mobile_number: Optional[str] = Field(None, min_length=10, max_length=15)
@@ -239,6 +260,8 @@ class CandidateUpdate(BaseModel):
     preferred_job_location: Optional[str] = Field(None, min_length=2, max_length=150)
     expected_salary: Optional[str] = Field(None, min_length=1, max_length=100)
     notice_period: Optional[str] = Field(None, min_length=1, max_length=50)
+    application_status: Optional[APPLICATION_STATUS_VALUES] = None
+    recruiter_notes: Optional[str] = Field(None, max_length=1000)
     previous_employments: Optional[List[EmploymentDetailInput]] = None
 
     @field_validator("email", mode="before")
@@ -291,6 +314,8 @@ class CandidateOut(BaseModel):
     notice_period: str
     sheets_synced: bool
     sheets_sync_status: Optional[str]
+    application_status: str = "New"
+    recruiter_notes: Optional[str] = None
     created_at: datetime
     updated_at: datetime
     resume: Optional[ResumeOut] = None

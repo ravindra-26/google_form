@@ -1,11 +1,12 @@
 import re
 from datetime import datetime
-from typing import Optional
+from typing import List, Literal, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9_.-]{3,100}$")
+ASSIGNABLE_ROLES = ("MANAGER_ADMIN", "STAFF")
 
 
 def validate_username_value(value: str) -> str:
@@ -39,14 +40,34 @@ class AdminProfile(BaseModel):
     full_name: str
     role: str
     is_active: bool
+    mfa_enabled: bool = False
+    last_login_at: Optional[datetime] = None
     created_at: datetime
     updated_at: Optional[datetime] = None
 
 
 class TokenResponse(BaseModel):
-    access_token: str
+    mfa_required: bool = False
+    access_token: Optional[str] = None
     token_type: str = "bearer"
-    admin: AdminProfile
+    admin: Optional[AdminProfile] = None
+    mfa_challenge_token: Optional[str] = None
+    email_hint: Optional[str] = None
+    message: Optional[str] = None
+    dev_mfa_code: Optional[str] = None
+
+
+class MfaVerifyRequest(BaseModel):
+    challenge_token: str = Field(..., min_length=16, max_length=256)
+    otp_code: str = Field(..., min_length=6, max_length=6)
+
+    @field_validator("otp_code", mode="before")
+    @classmethod
+    def check_otp(cls, value: str) -> str:
+        cleaned = value.strip() if isinstance(value, str) else ""
+        if not re.fullmatch(r"\d{6}", cleaned):
+            raise ValueError("Verification code must be a 6-digit number.")
+        return cleaned
 
 
 class AdminProfileUpdate(BaseModel):
@@ -133,7 +154,8 @@ class AdminCreateRequest(BaseModel):
     username: str = Field(..., min_length=3, max_length=100)
     email: EmailStr
     password: str = Field(..., min_length=8, max_length=128)
-    full_name: str = Field(default="Administrator", min_length=2, max_length=150)
+    full_name: str = Field(default="Staff Member", min_length=2, max_length=150)
+    role: Literal["MANAGER_ADMIN", "STAFF"] = "STAFF"
 
     @field_validator("username")
     @classmethod
@@ -155,13 +177,14 @@ class AdminCreateRequest(BaseModel):
     def strip_full_name(cls, value: str) -> str:
         if isinstance(value, str) and value.strip():
             return value.strip()
-        return "Administrator"
+        return "Staff Member"
 
 
 class AdminUserUpdateRequest(BaseModel):
     username: Optional[str] = Field(None, min_length=3, max_length=100)
     email: Optional[EmailStr] = None
     full_name: Optional[str] = Field(None, min_length=2, max_length=150)
+    role: Optional[Literal["MANAGER_ADMIN", "STAFF"]] = None
     is_active: Optional[bool] = None
 
     @field_validator("username")
@@ -183,6 +206,43 @@ class AdminUserUpdateRequest(BaseModel):
                 raise ValueError("Full name cannot be empty.")
             return trimmed
         return value
+
+
+class SecuritySettingsOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    owner_mfa_enabled: bool
+    enforce_owner_single_session: bool
+    session_expire_minutes: int
+    password_reset_expire_minutes: int
+    updated_at: datetime
+
+
+class SecuritySettingsUpdate(BaseModel):
+    owner_mfa_enabled: Optional[bool] = None
+    enforce_owner_single_session: Optional[bool] = None
+    session_expire_minutes: Optional[int] = Field(None, ge=15, le=1440)
+    password_reset_expire_minutes: Optional[int] = Field(None, ge=5, le=120)
+
+
+class ActivityLogOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    actor_id: Optional[UUID]
+    actor_username: str
+    actor_role: str
+    action: str
+    target_user_id: Optional[UUID]
+    target_username: Optional[str]
+    details: str
+    ip_address: Optional[str]
+    created_at: datetime
+
+
+class ActivityLogListResponse(BaseModel):
+    total: int
+    items: List[ActivityLogOut]
 
 
 class MessageResponse(BaseModel):

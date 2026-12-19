@@ -3,12 +3,12 @@ from pathlib import Path
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import FileResponse
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.api.deps import get_current_admin
+from app.api.deps import get_current_admin, require_manager_or_owner
 from app.core.database import get_db
 from app.models.admin import AdminUser
 from app.models.candidate import Candidate
@@ -16,9 +16,11 @@ from app.models.employment import EmploymentDetail
 from app.schemas.candidate import (
     CandidateListResponse,
     CandidateOut,
+    CandidateStatusUpdate,
     CandidateUpdate,
     DashboardStats,
 )
+from app.services.audit import record_activity
 from app.services.export import generate_csv_bytes, generate_excel_bytes
 from app.services.google_sheets import google_sheets_service
 from app.services.storage import delete_resume_file
@@ -170,6 +172,7 @@ def export_candidates(
     experience_level: Optional[str] = Query(None),
     interested_job_role: Optional[str] = Query(None),
     preferred_job_location: Optional[str] = Query(None),
+    _: AdminUser = Depends(require_manager_or_owner),
     db: Session = Depends(get_db),
 ) -> Response:
     """Export filtered or all candidate records to CSV or Excel (.xlsx)."""
@@ -227,10 +230,55 @@ def get_candidate(candidate_id: UUID, db: Session = Depends(get_db)) -> Candidat
     return CandidateOut.model_validate(candidate)
 
 
+@router.patch("/candidates/{candidate_id}/status", response_model=CandidateOut)
+def update_candidate_status(
+    candidate_id: UUID,
+    payload: CandidateStatusUpdate,
+    request: Request,
+    current_user: AdminUser = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+) -> CandidateOut:
+    """Update a candidate's application status and recruiter notes (OWNER, MANAGER_ADMIN, or STAFF)."""
+    candidate = (
+        db.query(Candidate)
+        .options(
+            joinedload(Candidate.resume),
+            selectinload(Candidate.previous_employments),
+        )
+        .filter(Candidate.id == candidate_id)
+        .first()
+    )
+    if not candidate:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Candidate not found.",
+        )
+
+    old_status = candidate.application_status
+    candidate.application_status = payload.application_status
+    if payload.recruiter_notes is not None:
+        candidate.recruiter_notes = payload.recruiter_notes
+
+    record_activity(
+        db,
+        actor=current_user,
+        action="CANDIDATE_STATUS_UPDATED",
+        details=(
+            f"Updated application status for '{candidate.full_name}' "
+            f"from '{old_status}' to '{candidate.application_status}'."
+        ),
+        request=request,
+    )
+    db.commit()
+    db.refresh(candidate)
+    return CandidateOut.model_validate(candidate)
+
+
 @router.put("/candidates/{candidate_id}", response_model=CandidateOut)
 def update_candidate(
     candidate_id: UUID,
     payload: CandidateUpdate,
+    _: AdminUser = Depends(require_manager_or_owner),
     db: Session = Depends(get_db),
 ) -> CandidateOut:
     """Update a candidate's details and optional previous employment records."""
@@ -326,8 +374,13 @@ def update_candidate(
 
 
 @router.delete("/candidates/{candidate_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_candidate(candidate_id: UUID, db: Session = Depends(get_db)) -> Response:
-    """Delete a candidate record and remove their stored resume file."""
+def delete_candidate(
+    candidate_id: UUID,
+    request: Request,
+    current_user: AdminUser = Depends(require_manager_or_owner),
+    db: Session = Depends(get_db),
+) -> Response:
+    """Delete a candidate record and remove their stored resume file (OWNER or MANAGER_ADMIN)."""
     candidate = (
         db.query(Candidate)
         .options(
@@ -343,8 +396,16 @@ def delete_candidate(candidate_id: UUID, db: Session = Depends(get_db)) -> Respo
             detail="Candidate not found.",
         )
 
+    candidate_name = candidate.full_name
     resume_path = candidate.resume.storage_path if candidate.resume else None
     db.delete(candidate)
+    record_activity(
+        db,
+        actor=current_user,
+        action="CANDIDATE_DELETED",
+        details=f"Deleted candidate record '{candidate_name}'.",
+        request=request,
+    )
     db.commit()
 
     if resume_path:
@@ -386,7 +447,11 @@ def download_candidate_resume(candidate_id: UUID, db: Session = Depends(get_db))
 
 
 @router.post("/candidates/{candidate_id}/sync-sheets", response_model=CandidateOut)
-def retry_sheets_sync(candidate_id: UUID, db: Session = Depends(get_db)) -> CandidateOut:
+def retry_sheets_sync(
+    candidate_id: UUID,
+    _: AdminUser = Depends(require_manager_or_owner),
+    db: Session = Depends(get_db),
+) -> CandidateOut:
     """Manually trigger Google Sheets synchronization for a candidate."""
     candidate = (
         db.query(Candidate)

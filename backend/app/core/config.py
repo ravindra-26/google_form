@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     ADMIN_EMAIL: str = "admin@pharmatalent.com"
     ADMIN_PASSWORD: str = "Admin@12345"
     ADMIN_FULL_NAME: str = "Consultancy Administrator"
+    OWNER_USERNAME: str = "ravi"
+    OWNER_EMAIL: str = "ravindramarasu23@gmail.com"
+    MFA_CODE_EXPIRE_MINUTES: int = 10
 
     UPLOAD_DIR: str = "uploads/resumes"
     MAX_RESUME_SIZE_BYTES: int = 5 * 1024 * 1024  # 5 MB

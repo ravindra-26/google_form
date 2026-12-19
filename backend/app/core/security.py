@@ -99,3 +99,17 @@ def generate_reset_token() -> str:
 def hash_reset_token(raw_token: str) -> str:
     """Hash a raw password reset token with SHA-256 before storing or querying in DB."""
     return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+
+
+def generate_otp_code() -> str:
+    """Generate a cryptographically random 6-digit numeric OTP code."""
+    return f"{secrets.randbelow(1000000):06d}"
+
+
+def mask_email(email: str) -> str:
+    """Return a masked email hint like r***@gmail.com for MFA prompts."""
+    if "@" not in email:
+        return "***"
+    local, domain = email.split("@", 1)
+    prefix = local[:2] if len(local) > 2 else local[:1]
+    return f"{prefix}***@{domain}"

@@ -40,6 +40,16 @@ export const loginAdmin = async (credentials) => {
   return response.data;
 };
 
+export const verifyMfaCode = async (payload) => {
+  const response = await apiClient.post("/api/auth/verify-mfa", payload);
+  return response.data;
+};
+
+export const logoutAdminSession = async () => {
+  const response = await apiClient.post("/api/auth/logout");
+  return response.data;
+};
+
 export const fetchCurrentAdmin = async () => {
   const response = await apiClient.get("/api/auth/me");
   return response.data;
@@ -87,6 +97,31 @@ export const updateAdminUser = async (id, payload) => {
 
 export const deleteAdminUser = async (id) => {
   const response = await apiClient.delete(`/api/admin/users/${id}`);
+  return response.data;
+};
+
+export const revokeAdminSession = async (id) => {
+  const response = await apiClient.post(`/api/admin/users/${id}/revoke-session`);
+  return response.data;
+};
+
+export const fetchSecuritySettings = async () => {
+  const response = await apiClient.get("/api/admin/security-settings");
+  return response.data;
+};
+
+export const updateSecuritySettings = async (payload) => {
+  const response = await apiClient.put("/api/admin/security-settings", payload);
+  return response.data;
+};
+
+export const fetchActivityLogs = async (params) => {
+  const response = await apiClient.get("/api/admin/activity-logs", { params });
+  return response.data;
+};
+
+export const updateCandidateStatus = async (id, payload) => {
+  const response = await apiClient.patch(`/api/admin/candidates/${id}/status`, payload);
   return response.data;
 };
 

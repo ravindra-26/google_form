@@ -13,8 +13,8 @@ import {
   Typography,
 } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import MarkEmailReadIcon from "@mui/icons-material/MarkEmailRead";
 import { Link as RouterLink } from "react-router-dom";
+import brandIcon from "../assets/pharmalaunch-icon.png";
 import { forgotAdminPassword } from "../api/client";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -81,15 +81,22 @@ export default function ForgotPasswordPage() {
             sx={{
               width: 56,
               height: 56,
-              borderRadius: "16px",
-              background: "linear-gradient(135deg, #1D4ED8 0%, #6D28D9 100%)",
-              color: "#FFFFFF",
+              borderRadius: "14px",
+              bgcolor: "#FFFFFF",
+              p: 0.7,
+              border: "1px solid #E2E8F0",
+              boxShadow: "0 6px 16px rgba(29, 78, 216, 0.12)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
             }}
           >
-            <MarkEmailReadIcon fontSize="large" />
+            <Box
+              component="img"
+              src={brandIcon}
+              alt="PharmaLaunch Careers Logo"
+              sx={{ width: "100%", height: "100%", objectFit: "contain" }}
+            />
           </Box>
           <Typography variant="h5" fontWeight={700} color="text.primary">
             Forgot Password

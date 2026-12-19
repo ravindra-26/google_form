@@ -19,6 +19,8 @@ os.environ["JWT_SECRET_KEY"] = "test-jwt-secret-key-for-automated-testing-only"
 os.environ["ADMIN_USERNAME"] = "admin"
 os.environ["ADMIN_EMAIL"] = "admin@pharmatalent.com"
 os.environ["ADMIN_PASSWORD"] = "TestAdmin@123"
+os.environ["OWNER_USERNAME"] = "admin"
+os.environ["OWNER_EMAIL"] = "admin@pharmatalent.com"
 os.environ["GOOGLE_SHEETS_ENABLED"] = "false"
 os.environ["ENVIRONMENT"] = "development"
 os.environ["SMTP_ENABLED"] = "false"
@@ -61,8 +63,10 @@ def setup_database():
                 username="admin",
                 email="admin@pharmatalent.com",
                 hashed_password=hash_password("TestAdmin@123"),
-                full_name="Test Admin",
+                full_name="Test Owner",
+                role="OWNER",
                 is_active=True,
+                token_version=1,
             )
         )
         db.commit()

@@ -14,10 +14,10 @@ import {
   Typography,
 } from "@mui/material";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
-import LockResetIcon from "@mui/icons-material/LockReset";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
 import { Link as RouterLink, useSearchParams } from "react-router-dom";
+import brandIcon from "../assets/pharmalaunch-icon.png";
 import { resetAdminPassword } from "../api/client";
 
 const PASSWORD_REGEX = /^(?=.*[A-Za-z])(?=.*\d).{8,128}$/;
@@ -117,15 +117,22 @@ export default function ResetPasswordPage() {
                 sx={{
                   width: 56,
                   height: 56,
-                  borderRadius: "16px",
-                  background: "linear-gradient(135deg, #1D4ED8 0%, #6D28D9 100%)",
-                  color: "#FFFFFF",
+                  borderRadius: "14px",
+                  bgcolor: "#FFFFFF",
+                  p: 0.7,
+                  border: "1px solid #E2E8F0",
+                  boxShadow: "0 6px 16px rgba(29, 78, 216, 0.12)",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                 }}
               >
-                <LockResetIcon fontSize="large" />
+                <Box
+                  component="img"
+                  src={brandIcon}
+                  alt="PharmaLaunch Careers Logo"
+                  sx={{ width: "100%", height: "100%", objectFit: "contain" }}
+                />
               </Box>
               <Typography variant="h5" fontWeight={700} color="text.primary">
                 Create New Password

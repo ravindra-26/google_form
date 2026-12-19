@@ -27,7 +27,7 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const USERNAME_REGEX = /^[A-Za-z0-9_.-]{3,100}$/;
 
 export default function AdminProfilePage() {
-  const { admin, updateAdminState } = useAuth();
+  const { admin, isOwner, updateAdminState } = useAuth();
   const [profile, setProfile] = useState(admin);
   const [form, setForm] = useState({
     username: admin?.username || "",
@@ -147,14 +147,16 @@ export default function AdminProfilePage() {
           >
             Change Password
           </Button>
-          <Button
-            component={RouterLink}
-            to="/admin/users"
-            variant="outlined"
-            startIcon={<ManageAccountsIcon />}
-          >
-            Admin Management
-          </Button>
+          {isOwner && (
+            <Button
+              component={RouterLink}
+              to="/admin/users"
+              variant="outlined"
+              startIcon={<ManageAccountsIcon />}
+            >
+              Owner Dashboard
+            </Button>
+          )}
         </Stack>
       </Stack>
 

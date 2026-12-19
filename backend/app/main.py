@@ -22,18 +22,20 @@ from app import models  # noqa: F401
 
 
 def seed_default_admin() -> None:
-    """Create the initial admin account from environment settings if no admin exists."""
+    """Create the initial OWNER account from environment settings ONLY when admins table is empty."""
     settings = get_settings()
     db = SessionLocal()
     try:
         has_admin = db.query(AdminUser).first()
         if not has_admin:
+            owner_username = settings.OWNER_USERNAME or settings.ADMIN_USERNAME
+            owner_email = (settings.OWNER_EMAIL or settings.ADMIN_EMAIL).lower()
             admin_user = AdminUser(
-                username=settings.ADMIN_USERNAME,
-                email=settings.ADMIN_EMAIL.lower(),
+                username=owner_username,
+                email=owner_email,
                 hashed_password=hash_password(settings.ADMIN_PASSWORD),
                 full_name=settings.ADMIN_FULL_NAME,
-                role="admin",
+                role="OWNER",
                 is_active=True,
                 token_version=1,
             )
